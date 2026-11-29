@@ -1,0 +1,123 @@
+const { test } = require('node:test')
+const assert = require('node:assert/strict')
+const { mkdtempSync, rmSync } = require('node:fs')
+const { join } = require('node:path')
+const { App } = require('koishi')
+const mock = require('@koishijs/plugin-mock')
+const memory = require('@koishijs/plugin-database-memory')
+const { stageProduct } = require('../scripts/pack-products')
+const original = require('..')
+const media = require('../media')
+
+const asset = 'https://example.test/asset'
+const cases = [
+  ['suno', '/suno/audios', '/suno/tasks', { action: 'generate', prompt: 'a paper boat' }, { data: [{ audio_url: asset, state: 'complete' }] }, 'audio'],
+  ['gpt-image', '/openai/images/generations', '/openai/tasks', { model: 'gpt-image-2', response_format: 'url', prompt: 'a paper boat' }, { data: [{ url: asset }] }, 'img'],
+  ['seedance', '/seedance/videos', '/seedance/tasks', { model: 'doubao-seedance-1-5-pro-251215', content: [{ type: 'text', text: 'a paper boat' }] }, { data: { status: 'succeeded', content: { video_url: asset } } }, 'video'],
+]
+
+async function host(t, { keys = cases.map(row => row[0]), token = 'fixture', includeMedia = false } = {}) {
+  const stage = mkdtempSync(join(__dirname, '.koishi-products-'))
+  t.after(() => rmSync(stage, { recursive: true, force: true }))
+  const app = new App()
+  app.plugin(memory.default)
+  app.plugin(mock.default)
+  if (includeMedia) {
+    app.plugin(original, { token: 'legacy-ace' })
+    app.plugin(media, { token: 'legacy-media' })
+  }
+  for (const key of keys) {
+    const directory = join(stage, key)
+    stageProduct(key, directory)
+    const pkg = require(join(directory, 'package.json'))
+    const plugin = require(directory)
+    assert.equal(pkg.name, '@acedatacloud/koishi-plugin-' + key)
+    assert.equal(pkg.version, '0.1.0')
+    assert.equal(plugin.name, 'acedatacloud-' + key)
+    assert.equal(pkg.dependencies, undefined)
+    assert.match(plugin.usage, /<img src="https:\/\/cdn\.acedata\.cloud/)
+    app.plugin(plugin, { token })
+  }
+  await app.start()
+  t.after(() => app.stop())
+  await app.mock.initUser('operator', 3)
+  await app.mock.initUser('member', 1)
+  await app.mock.initChannel('room')
+  return { app, operator: app.mock.client('operator') }
+}
+
+for (const [key, submit, tasks, body, response, element] of cases) {
+  test(`${key} standalone installs in a real Koishi host and preserves authorization and task ID`, async t => {
+    const { app, operator } = await host(t, { keys: [key] })
+    const prefix = 'ace-' + key
+    const calls = []
+    t.mock.method(globalThis, 'fetch', async (url, opts) => {
+      assert.equal(opts.headers.Authorization, 'Bearer fixture')
+      assert.equal(opts.redirect, 'error')
+      assert.equal(opts.method, 'POST')
+      calls.push([url.replace('https://api.acedata.cloud', ''), JSON.parse(opts.body)])
+      const task = { id: 'ticket', request: { model: body.model }, response: { task_id: 'ticket', success: true, ...response } }
+      return Response.json(calls.length === 1 ? { task_id: 'ticket' } : task)
+    })
+    for (const client of [app.mock.client('member'), app.mock.client('operator', 'room')]) {
+      await client.receive(`${prefix}.make --confirm a paper boat`)
+      await client.receive(`${prefix}.task ticket 1`)
+    }
+    await operator.shouldReply(`${prefix}.make a paper boat`, /生成会计费/)
+    for (const [other] of cases.filter(row => row[0] !== key)) {
+      await operator.receive(`ace-${other}.make --confirm a paper boat`)
+    }
+    assert.equal(calls.length, 0)
+
+    await operator.shouldReply(`${prefix}.make --confirm a paper boat`, new RegExp(`${prefix}.task ticket`))
+    await operator.shouldReply(`${prefix}.task ticket`, new RegExp(`${prefix}.task ticket <编号>`))
+    await operator.shouldReply(`${prefix}.task ticket 1`, new RegExp(`<${element} src="${asset}"`))
+    const get = [tasks, { action: 'retrieve', id: 'ticket' }]
+    assert.deepEqual(calls, [[submit, { ...body, async: true }], get, get])
+  })
+}
+
+test('standalones fail closed with blank credentials', async t => {
+  const { operator } = await host(t, { token: '   ' })
+  const req = t.mock.method(globalThis, 'fetch', async () => { throw new Error('unexpected network') })
+  for (const [key] of cases) {
+    await operator.shouldReply(`ace-${key}.make --confirm a prompt`, /填写应用令牌/)
+    await operator.shouldReply(`ace-${key}.task ticket 1`, /填写应用令牌/)
+  }
+  assert.equal(req.mock.callCount(), 0)
+})
+
+test('standalones preserve ACE Music and Media commands when all are installed', async t => {
+  const { operator } = await host(t, { includeMedia: true })
+  const observed = []
+  t.mock.method(globalThis, 'fetch', async (url, opts) => {
+    observed.push([url, opts.headers.Authorization])
+    return Response.json({ task_id: 'ticket' })
+  })
+  await operator.shouldReply('ace-media.make suno a song', /ace-media.task suno ticket/)
+  await operator.shouldReply('ace-suno.make --confirm a song', /ace-suno.task ticket/)
+  assert.deepEqual(observed, [
+    ['https://api.acedata.cloud/suno/audios', 'Bearer legacy-media'],
+    ['https://api.acedata.cloud/suno/audios', 'Bearer fixture'],
+  ])
+})
+
+test('GPT Image does not dispatch other models or send results from another task or model', async t => {
+  const { operator } = await host(t, { keys: ['gpt-image'] })
+  let response
+  const req = t.mock.method(globalThis, 'fetch', async () => Response.json(response))
+  await operator.shouldReply('ace-gpt-image.make --confirm -m nano-banana a boat', /请选择 GPT Image/)
+  assert.equal(req.mock.callCount(), 0)
+
+  const data = [{ url: asset }]
+  response = { id: 'wrong', request: { model: 'gpt-image-2' }, response: { success: true, data } }
+  await operator.shouldReply('ace-gpt-image.task ticket 1', /任务 ID 与查询不符/)
+  response.id = 'ticket'
+  response.request.model = 'nano-banana'
+  await operator.shouldReply('ace-gpt-image.task ticket 1', /没有可验证的 GPT Image 模型/)
+  response.request.model = 'gpt-image-2'
+  response.response.status = 'running'
+  await operator.shouldReply('ace-gpt-image.task ticket 1', /暂无可发送的媒体/)
+  response.response.status = 'failed'
+  await operator.shouldReply('ace-gpt-image.task ticket 1', /暂无可发送的媒体/)
+})

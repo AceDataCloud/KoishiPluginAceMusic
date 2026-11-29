@@ -1,0 +1,32 @@
+{
+  "suno": {
+    "version": "0.1.0",
+    "title": "Suno",
+    "description": "Create a Suno track and play it from the original task in a private Koishi chat.",
+    "descriptionZh": "在 Koishi 私聊中创建 Suno 歌曲，查询原任务并播放选中的音轨。",
+    "kind": "music",
+    "icon": "https://cdn.acedata.cloud/l3ffw7.jpg",
+    "docs": "https://docs.acedata.cloud/openapi/suno.json",
+    "example": "Lo-fi piano for a quiet evening"
+  },
+  "gpt-image": {
+    "version": "0.1.0",
+    "title": "GPT Image",
+    "description": "Create a GPT Image illustration and fetch the result using its original task ID in Koishi.",
+    "descriptionZh": "在 Koishi 私聊中生成 GPT Image 图片，使用原任务 ID 查询并发送图片。",
+    "kind": "image",
+    "icon": "https://cdn.acedata.cloud/uploads/plugin-gpt-image-dify-b525d3451af82c229d95.png",
+    "docs": "https://docs.acedata.cloud/openapi/openai.json",
+    "example": "A paper boat under a glass dome"
+  },
+  "seedance": {
+    "version": "0.1.0",
+    "title": "Seedance",
+    "description": "Create a text-to-video Seedance clip and send the completed clip in a private Koishi chat.",
+    "descriptionZh": "在 Koishi 私聊中用文本发起 Seedance 视频生成，用原任务 ID 查询并发送视频。",
+    "kind": "video",
+    "icon": "https://cdn.acedata.cloud/9q90dl.png",
+    "docs": "https://docs.acedata.cloud/openapi/seedance.json",
+    "example": "A slow camera pan across a moonlit garden"
+  }
+}

@@ -38,7 +38,8 @@
     "koishi": "4.18.11"
   },
   "scripts": {
-    "test": "node --test"
+    "test": "node --test",
+    "pack:products": "node scripts/pack-products.js"
   },
   "koishi": {
     "description": {

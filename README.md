@@ -23,3 +23,7 @@ Install `@acedatacloud/koishi-plugin-acemusic` in a Koishi 4.18 project with its
 The bot uses the configured application's library. Restrict its use to administrators who should have access to those tracks. No generation command is provided. An unfinished task can be looked up again using its original ID.
 
 [ACE Music API reference](https://docs.acedata.cloud/openapi/acemusic.json) · [Support](https://github.com/AceDataCloud/KoishiPluginAceMusic/issues)
+
+## Independent media plugins
+
+See [product packages](products/README.md) for Suno, GPT Image and Seedance installation and commands.
