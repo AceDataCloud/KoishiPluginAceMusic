@@ -3,6 +3,7 @@ const { services, makeRequest, readTask } = require('./services')
 const request = require('./request')
 const product = require('./product.json')
 
+if (product.service) services.set(product.key, product.service)
 const service = services.get(product.key)
 const command = 'ace-' + product.key
 const success = new Set(['complete', 'completed', 'success', 'succeeded', 'succeed', 'partial_failed'])
@@ -70,7 +71,7 @@ exports.apply = (ctx, config) => {
       }
       if (!isProductModel(task.request?.model)) return '该任务没有可验证的 GPT Image 模型。'
 
-      const { state, assets } = readTask(product.key, task)
+      const { state, assets } = readTask(product.key, task, { requireTerminalState: true })
       if (!success.has(state) || !assets.length) return h.text(`状态：${state}。暂无可发送的媒体。`)
       if (index === undefined) {
         const items = assets.map((asset, i) => `${i + 1}. ${asset.label}`)

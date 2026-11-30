@@ -14,6 +14,11 @@ const cases = [
   ['suno', '/suno/audios', '/suno/tasks', { action: 'generate', prompt: 'a paper boat' }, { data: [{ audio_url: asset, state: 'complete' }] }, 'audio'],
   ['gpt-image', '/openai/images/generations', '/openai/tasks', { model: 'gpt-image-2', response_format: 'url', prompt: 'a paper boat' }, { data: [{ url: asset }] }, 'img'],
   ['seedance', '/seedance/videos', '/seedance/tasks', { model: 'doubao-seedance-1-5-pro-251215', content: [{ type: 'text', text: 'a paper boat' }] }, { data: { status: 'succeeded', content: { video_url: asset } } }, 'video'],
+  ['happyhorse', '/happyhorse/videos', '/happyhorse/tasks', { action: 'generate', model: 'happyhorse-1.1-t2v', prompt: 'a paper boat' }, { data: [{ video_url: asset, state: 'succeeded' }] }, 'video'],
+  ['veo', '/veo/videos', '/veo/tasks', { action: 'text2video', prompt: 'a paper boat' }, { data: [{ video_url: asset, state: 'succeeded' }] }, 'video'],
+  ['nano-banana', '/nano-banana/images', '/nano-banana/tasks', { action: 'generate', prompt: 'a paper boat' }, { data: [{ image_url: asset }] }, 'img'],
+  ['seedream', '/seedream/images', '/seedream/tasks', { model: 'doubao-seedream-5-0-lite-260128', response_format: 'url', prompt: 'a paper boat' }, { data: [{ image_url: asset }] }, 'img'],
+  ['wan', '/wan/videos', '/wan/tasks', { action: 'text2video', model: 'wan2.6-t2v', prompt: 'a paper boat' }, { state: 'completed', video_url: asset }, 'video'],
 ]
 
 async function host(t, { keys = cases.map(row => row[0]), token = 'fixture', includeMedia = false } = {}) {
@@ -56,7 +61,7 @@ for (const [key, submit, tasks, body, response, element] of cases) {
       assert.equal(opts.redirect, 'error')
       assert.equal(opts.method, 'POST')
       calls.push([url.replace('https://api.acedata.cloud', ''), JSON.parse(opts.body)])
-      const task = { id: 'ticket', request: { model: body.model }, response: { task_id: 'ticket', success: true, ...response } }
+      const task = { id: 'ticket', request: { model: body.model }, finished_at: 1700000200, response: { task_id: 'ticket', success: true, ...response } }
       return Response.json(calls.length === 1 ? { task_id: 'ticket' } : task)
     })
     for (const client of [app.mock.client('member'), app.mock.client('operator', 'room')]) {
@@ -85,6 +90,24 @@ test('standalones fail closed with blank credentials', async t => {
     await operator.shouldReply(`ace-${key}.task ticket 1`, /填写应用令牌/)
   }
   assert.equal(req.mock.callCount(), 0)
+})
+
+test('standalones withhold media until a terminal task and honor explicit task failures', async t => {
+  const { operator } = await host(t, { keys: ['nano-banana', 'wan'] })
+  const response = { task_id: 'ticket', success: true, data: [{ image_url: asset }], video_url: asset }
+  const task = { id: 'ticket', response }
+  t.mock.method(globalThis, 'fetch', async () => Response.json(task))
+
+  await operator.shouldReply('ace-nano-banana.task ticket 1', /pending.*暂无可发送的媒体/)
+  await operator.shouldReply('ace-wan.task ticket 1', /pending.*暂无可发送的媒体/)
+
+  task.finished_at = 1700000200
+  await operator.shouldReply('ace-nano-banana.task ticket 1', /<img src=/)
+  await operator.shouldReply('ace-wan.task ticket 1', /<video src=/)
+
+  response.status = 'succeeded'
+  response.success = false
+  await operator.shouldReply('ace-wan.task ticket 1', /failed.*暂无可发送的媒体/)
 })
 
 test('standalones preserve ACE Music and Media commands when all are installed', async t => {
