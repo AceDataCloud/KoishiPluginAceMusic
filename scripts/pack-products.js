@@ -1,0 +1,77 @@
+const { execFileSync } = require('node:child_process')
+const { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } = require('node:fs')
+const { tmpdir } = require('node:os')
+const { join, resolve } = require('node:path')
+const products = require('../products/catalog.json')
+const rootPackage = require('../package.json')
+const root = resolve(__dirname, '..')
+
+function stageProduct(key, directory) {
+  if (!Object.hasOwn(products, key)) throw new Error(`Unknown Koishi product ${key}`)
+  const product = products[key]
+  const name = `@acedatacloud/koishi-plugin-${key}`
+  const command = `ace-${key}`
+  mkdirSync(directory, { recursive: true })
+
+  for (const [source, target] of [
+    ['products/index.js', 'index.js'],
+    ['media/services.js', 'services.js'],
+    ['media/request.js', 'request.js'],
+    ['LICENSE', 'LICENSE'],
+  ]) copyFileSync(join(root, source), join(directory, target))
+  writeFileSync(join(directory, 'product.json'), JSON.stringify({ key, ...product }, null, 2) + '\n')
+  const manifest = {
+    name,
+    version: product.version,
+    description: product.description,
+    main: 'index.js',
+    files: ['index.js', 'product.json', 'services.js', 'request.js', 'README.md', 'LICENSE'],
+    license: rootPackage.license,
+    author: rootPackage.author,
+    repository: { ...rootPackage.repository, directory: 'products' },
+    homepage: 'https://github.com/AceDataCloud/KoishiPluginAceMusic/tree/main/products',
+    keywords: ['koishi', 'plugin', key, product.kind],
+    engines: rootPackage.engines,
+    peerDependencies: rootPackage.peerDependencies,
+    koishi: {
+      description: { en: product.description, zh: product.descriptionZh },
+      service: { required: ['database'] },
+    },
+    publishConfig: rootPackage.publishConfig,
+  }
+  writeFileSync(join(directory, 'package.json'), JSON.stringify(manifest, null, 2) + '\n')
+  writeFileSync(join(directory, 'README.md'), `# ${product.title} for Koishi
+
+![${product.title}](${product.icon})
+
+${product.description}
+
+In Koishi Console, search for \`${name}\` in the Plugin Market and enable it. In the plugin settings, set \`token\` to your Ace Data Cloud application token for ${product.title}.
+
+Use these commands in a private chat with operator authority (3 or higher).
+
+- \`${command}.make --confirm ${product.example}\` submits one paid generation. Check your application task history before retrying an unconfirmed submission.
+- \`${command}.task <task-id>\` queries that same task and lists the available terminal results.
+- \`${command}.task <task-id> 1\` sends the first result.
+
+[${product.title} OpenAPI specification](${product.docs})
+`)
+}
+
+function packProducts(output, keys = Object.keys(products)) {
+  mkdirSync(output, { recursive: true })
+  const staging = mkdtempSync(join(tmpdir(), 'koishi-products-'))
+  try {
+    for (const key of keys) {
+      const directory = join(staging, key)
+      stageProduct(key, directory)
+      execFileSync('npm', ['pack', directory, '--ignore-scripts', '--pack-destination', output], { stdio: 'inherit' })
+    }
+  } finally {
+    rmSync(staging, { recursive: true, force: true })
+  }
+}
+
+if (require.main === module) packProducts(resolve(process.argv[2] || '.'), process.argv.length > 3 ? [process.argv[3]] : undefined)
+
+module.exports = { stageProduct }

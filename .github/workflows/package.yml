@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    tags: ['v*', 'media-v*']
+    tags: ['v*', 'media-v*', 'product-*-v*']
 permissions:
   contents: read
 jobs:
@@ -21,6 +21,12 @@ jobs:
       - run: npm test
       - run: npm pack --dry-run
       - run: npm pack ./media --dry-run
+      - run: npm run pack:products -- "$RUNNER_TEMP/koishi-products"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: independent-koishi-plugins
+          path: ${{ runner.temp }}/koishi-products/*.tgz
+          if-no-files-found: error
       - name: Publish tagged version
         if: startsWith(github.ref, 'refs/tags/v')
         env:
@@ -52,3 +58,27 @@ jobs:
         run: |
           test "media-v$(node -p 'require("./package.json").version')" = "$GITHUB_REF_NAME"
           npm publish --access public
+      - name: Publish tagged independent product
+        id: independent-product
+        if: startsWith(github.ref, 'refs/tags/product-')
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          archive=$(node -e 'const products = require("./products/catalog.json"); const item = Object.entries(products).find(([key, p]) => `product-${key}-v${p.version}` === process.env.GITHUB_REF_NAME); if (!item) process.exit(1); console.log(`acedatacloud-koishi-plugin-${item[0]}-${item[1].version}.tgz`)')
+          npm publish "$RUNNER_TEMP/koishi-products/$archive" --access public
+          archive_path="$RUNNER_TEMP/koishi-products/$archive"
+          identity=$(tar -xOf "$archive_path" package/package.json | node -pe 'const p = JSON.parse(require("fs").readFileSync(0, "utf8")); p.name + "@" + p.version')
+          printf 'identity=%s\narchive=%s\n' "$identity" "$archive" >> "$GITHUB_OUTPUT"
+      - name: Verify the publicly downloadable independent product
+        if: startsWith(github.ref, 'refs/tags/product-')
+        env:
+          NODE_AUTH_TOKEN: ''
+          PRODUCT_IDENTITY: ${{ steps.independent-product.outputs.identity }}
+          PRODUCT_ARCHIVE: ${{ steps.independent-product.outputs.archive }}
+        run: |
+          cd "$RUNNER_TEMP"
+          for attempt in 1 2 3 4; do
+            npm pack "$PRODUCT_IDENTITY" --prefer-online --fetch-retries=0 && break
+            sleep 10
+          done
+          cmp "$PRODUCT_ARCHIVE" "$RUNNER_TEMP/koishi-products/$PRODUCT_ARCHIVE"

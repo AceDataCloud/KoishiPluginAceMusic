@@ -6,6 +6,7 @@
   "files": [
     "index.js",
     "services.js",
+    "request.js",
     "README.md",
     "LICENSE"
   ],
