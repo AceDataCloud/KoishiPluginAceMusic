@@ -28,5 +28,70 @@
     "icon": "https://cdn.acedata.cloud/9q90dl.png",
     "docs": "https://docs.acedata.cloud/openapi/seedance.json",
     "example": "A slow camera pan across a moonlit garden"
+  },
+  "happyhorse": {
+    "version": "0.1.0",
+    "title": "HappyHorse",
+    "description": "Create a HappyHorse clip and send the completed result from its original task in Koishi.",
+    "descriptionZh": "在 Koishi 私聊中生成 HappyHorse 视频，查询原任务并发送选中的结果。",
+    "kind": "video",
+    "icon": "https://cdn.acedata.cloud/e58fce2811.jpg",
+    "docs": "https://docs.acedata.cloud/openapi/happyhorse.json",
+    "example": "A slow camera pan across a moonlit garden",
+    "service": {
+      "label": "HappyHorse",
+      "submit": "/happyhorse/videos",
+      "defaults": { "action": "generate", "model": "happyhorse-1.1-t2v" },
+      "kind": "video",
+      "url": "video_url"
+    }
+  },
+  "veo": {
+    "version": "0.1.0",
+    "title": "Veo",
+    "description": "Generate a Veo video from text and retrieve the original task in a private Koishi chat.",
+    "descriptionZh": "在 Koishi 私聊中用文本生成 Veo 视频，查询原任务并发送完成的视频。",
+    "kind": "video",
+    "icon": "https://cdn.acedata.cloud/8nxyy9.jpg",
+    "docs": "https://docs.acedata.cloud/openapi/veo.json",
+    "example": "A slow camera pan across a moonlit garden"
+  },
+  "nano-banana": {
+    "version": "0.1.0",
+    "title": "Nano Banana",
+    "description": "Generate a Nano Banana image and retrieve the original result in a private Koishi chat.",
+    "descriptionZh": "在 Koishi 私聊中生成 Nano Banana 图片，查询原任务并发送选中的图片。",
+    "kind": "image",
+    "icon": "https://cdn.acedata.cloud/859plc.jpg",
+    "docs": "https://docs.acedata.cloud/openapi/nano-banana.json",
+    "example": "A paper boat under a glass dome"
+  },
+  "seedream": {
+    "version": "0.1.0",
+    "title": "Seedream",
+    "description": "Generate a Seedream image and send the completed media from its original task in Koishi.",
+    "descriptionZh": "在 Koishi 私聊中生成 Seedream 图片，查询原任务并发送完成的图片。",
+    "kind": "image",
+    "icon": "https://cdn.acedata.cloud/9egrbn.png",
+    "docs": "https://docs.acedata.cloud/openapi/seedream.json",
+    "example": "A paper boat under a glass dome"
+  },
+  "wan": {
+    "version": "0.1.0",
+    "title": "Wan",
+    "description": "Generate a Wan text-to-video clip and send the completed result from its original task in Koishi.",
+    "descriptionZh": "在 Koishi 私聊中生成 Wan 视频，沿原任务查询并发送完成结果。",
+    "kind": "video",
+    "icon": "https://cdn.acedata.cloud/a033884259.png",
+    "docs": "https://docs.acedata.cloud/openapi/wan.json",
+    "example": "A slow camera pan across a moonlit garden",
+    "service": {
+      "label": "Wan",
+      "submit": "/wan/videos",
+      "defaults": { "action": "text2video", "model": "wan2.6-t2v" },
+      "kind": "video",
+      "url": "video_url",
+      "flatResult": true
+    }
   }
 }

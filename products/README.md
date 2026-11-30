@@ -5,5 +5,10 @@
 | Suno | `@acedatacloud/koishi-plugin-suno` | `ace-suno.make`, `ace-suno.task` |
 | GPT Image | `@acedatacloud/koishi-plugin-gpt-image` | `ace-gpt-image.make`, `ace-gpt-image.task` |
 | Seedance | `@acedatacloud/koishi-plugin-seedance` | `ace-seedance.make`, `ace-seedance.task` |
+| HappyHorse | `@acedatacloud/koishi-plugin-happyhorse` | `ace-happyhorse.make`, `ace-happyhorse.task` |
+| Veo | `@acedatacloud/koishi-plugin-veo` | `ace-veo.make`, `ace-veo.task` |
+| Nano Banana | `@acedatacloud/koishi-plugin-nano-banana` | `ace-nano-banana.make`, `ace-nano-banana.task` |
+| Seedream | `@acedatacloud/koishi-plugin-seedream` | `ace-seedream.make`, `ace-seedream.task` |
+| Wan | `@acedatacloud/koishi-plugin-wan` | `ace-wan.make`, `ace-wan.task` |
 
-Run `npm run pack:products -- /path/to/output` from the repository root to build three independent npm archives. Install an archive in a Koishi instance to validate the product and its credentials, commands and output. Each product has its own release tag using `product-<id>-v<version>`.
+Run `npm run pack:products -- /path/to/output` from the repository root to build one npm archive per product. Install an archive in a Koishi instance to validate the product and its credentials, commands and output. Each product has its own release tag using `product-<id>-v<version>`.

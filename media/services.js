@@ -29,11 +29,14 @@ function decodeImage(encoded) {
   if (mime) return { buffer, mime }
 }
 
-function readTask(service, task) {
+function readTask(service, task, { requireTerminalState = false } = {}) {
   const spec = services.get(service)
   const result = task.response
+  if (requireTerminalState && (task.success === false || task.error || result?.success === false || result?.error)) {
+    return { state: 'failed', assets: [] }
+  }
   let rows = Array.isArray(result?.data) ? result.data : []
-  if (service === 'kling') rows = [result]
+  if (service === 'kling' || spec.flatResult) rows = [result]
   if (service === 'seedance') rows = [result?.data?.content]
   const assets = []
   const states = new Set()
@@ -56,7 +59,10 @@ function readTask(service, task) {
   let state = result?.status || result?.state || result?.data?.status || task.status || task.state
   if (!state && (result?.success === false || result?.error)) state = 'failed'
   if (!state && states.size) state = states.size === 1 ? [...states][0] : 'mixed'
-  if (!state) state = (task.finished_at || result?.finished_at || result?.success === true) ? 'completed' : 'pending'
+  if (!state) {
+    const finished = task.finished_at || result?.finished_at || (!requireTerminalState && result?.success === true)
+    state = finished ? 'completed' : 'pending'
+  }
   return { state, assets }
 }
 
