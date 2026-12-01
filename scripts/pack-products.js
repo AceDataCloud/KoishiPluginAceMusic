@@ -13,11 +13,12 @@ function stageProduct(key, directory) {
   const command = `ace-${key}`
   mkdirSync(directory, { recursive: true })
 
-  const isSearch = key === 'serp'
-  const entry = key === 'midjourney' || isSearch ? `products/${key}.js` : 'products/index.js'
+  const serviceFiles = ['serp', 'shorturl'].includes(key) ? [] : [['media/services.js', 'services.js']]
+  const customEntry = ['midjourney', 'serp', 'fish-audio', 'shorturl'].includes(key)
+  const entry = customEntry ? `products/${key}.js` : 'products/index.js'
   for (const [source, target] of [
     [entry, 'index.js'],
-    ...(isSearch ? [] : [['media/services.js', 'services.js']]),
+    ...serviceFiles,
     ['media/request.js', 'request.js'],
     ['LICENSE', 'LICENSE'],
   ]) copyFileSync(join(root, source), join(directory, target))
@@ -27,7 +28,7 @@ function stageProduct(key, directory) {
     version: product.version,
     description: product.description,
     main: 'index.js',
-    files: ['index.js', 'product.json', ...(isSearch ? [] : ['services.js']), 'request.js', 'README.md', 'LICENSE'],
+    files: ['index.js', 'product.json', ...serviceFiles.map(([, target]) => target), 'request.js', 'README.md', 'LICENSE'],
     license: rootPackage.license,
     author: rootPackage.author,
     repository: { ...rootPackage.repository, directory: 'products' },
@@ -42,9 +43,13 @@ function stageProduct(key, directory) {
     publishConfig: rootPackage.publishConfig,
   }
   writeFileSync(join(directory, 'package.json'), JSON.stringify(manifest, null, 2) + '\n')
-  const usage = isSearch
-    ? `- \`${command}.search --confirm ${product.example}\` submits one billable web search and returns up to five results. Use the raw token of an application with \`/serp/google\` access.`
-    : `- \`${command}.make --confirm ${product.example}\` submits one paid generation. Check your application task history before retrying an unconfirmed submission.
+  const usage = {
+    serp: `- \`${command}.search --confirm ${product.example}\` submits one billable web search and returns up to five results. Use the raw token of an application with \`/serp/google\` access.`,
+    'fish-audio': `- \`${command}.make --confirm ${product.example}\` submits one paid MP3 synthesis request with the default Fish Audio model (s2-pro). Set \`referenceId\` in plugin settings to use a saved or public voice you may use.
+- \`${command}.task <task-id>\` checks the same task and sends its audio when complete. Playback depends on your chat adapter.
+- Use an application token with \`/fish/tts\` access. Check application task history before retrying an unconfirmed submission.`,
+    shorturl: `- \`${command}.shorten --confirm ${product.example}\` creates one short link and returns it in the same reply. Use the raw token of an application with \`/shorturl\` access.`,
+  }[key] ?? `- \`${command}.make --confirm ${product.example}\` submits one paid generation. Check your application task history before retrying an unconfirmed submission.
 - \`${command}.task <task-id>\` queries that same task and lists the available terminal results.
 - \`${command}.task <task-id> 1\` sends the first result.`
   writeFileSync(join(directory, 'README.md'), `# ${product.title} for Koishi

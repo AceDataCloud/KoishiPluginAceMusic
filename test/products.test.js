@@ -6,6 +6,7 @@ const { App } = require('koishi')
 const mock = require('@koishijs/plugin-mock')
 const memory = require('@koishijs/plugin-database-memory')
 const { stageProduct } = require('../scripts/pack-products')
+const catalog = require('../products/catalog.json')
 const original = require('..')
 const media = require('../media')
 
@@ -22,9 +23,10 @@ const cases = [
   ['midjourney', '/midjourney/imagine', '/midjourney/tasks', { action: 'generate', prompt: 'a paper boat' }, { raw_image_url: asset }, 'img'],
   ['kling', '/kling/videos', '/kling/tasks', { action: 'text2video', model: 'kling-v3-turbo', duration: 5, prompt: 'a paper boat' }, { state: 'succeed', video_url: asset }, 'video'],
   ['flux', '/flux/images', '/flux/tasks', { action: 'generate', model: 'flux-dev', size: '1024x1024', prompt: 'a paper boat' }, { data: [{ image_url: asset }] }, 'img'],
+  ['qwen-image', '/qwen-image/images', '/qwen-image/tasks', { model: 'qwen-image-3.0', size: '1024*1024', n: 1, prompt: 'a paper boat' }, { data: [{ image_url: asset }] }, 'img'],
 ]
 
-async function host(t, { keys = [...cases.map(row => row[0]), 'serp'], token = 'fixture', includeMedia = false } = {}) {
+async function host(t, { keys = Object.keys(catalog), token = 'fixture', includeMedia = false, referenceId } = {}) {
   const stage = mkdtempSync(join(__dirname, '.koishi-products-'))
   t.after(() => rmSync(stage, { recursive: true, force: true }))
   const app = new App()
@@ -43,8 +45,8 @@ async function host(t, { keys = [...cases.map(row => row[0]), 'serp'], token = '
     assert.equal(pkg.version, '0.1.0')
     assert.equal(plugin.name, 'acedatacloud-' + key)
     assert.equal(pkg.dependencies, undefined)
-    assert.match(plugin.usage, /<img src="https:\/\/cdn\.acedata\.cloud/)
-    app.plugin(plugin, { token })
+    assert.ok(plugin.usage.includes(`<img src="${catalog[key].icon}"`))
+    app.plugin(plugin, key === 'fish-audio' ? { token, referenceId } : { token })
   }
   await app.start()
   t.after(() => app.stop())
@@ -93,11 +95,14 @@ test('standalones fail closed with blank credentials', async t => {
     await operator.shouldReply(`ace-${key}.task ticket 1`, /填写应用令牌/)
   }
   await operator.shouldReply('ace-serp.search --confirm a keyword', /填写应用令牌/)
+  await operator.shouldReply('ace-fish-audio.make --confirm some text', /填写应用令牌/)
+  await operator.shouldReply('ace-fish-audio.task ticket', /填写应用令牌/)
+  await operator.shouldReply('ace-shorturl.shorten --confirm https://example.com/long/path', /填写应用令牌/)
   assert.equal(req.mock.callCount(), 0)
 })
 
 test('standalones withhold media until a terminal task and honor explicit task failures', async t => {
-  const { operator } = await host(t, { keys: ['nano-banana', 'wan', 'kling', 'flux'] })
+  const { operator } = await host(t, { keys: ['nano-banana', 'wan', 'kling', 'flux', 'qwen-image'] })
   const response = { task_id: 'ticket', success: true, data: [{ image_url: asset }], video_url: asset }
   const task = { id: 'ticket', response }
   t.mock.method(globalThis, 'fetch', async () => Response.json(task))
@@ -106,18 +111,105 @@ test('standalones withhold media until a terminal task and honor explicit task f
   await operator.shouldReply('ace-wan.task ticket 1', /pending.*暂无可发送的媒体/)
   await operator.shouldReply('ace-kling.task ticket 1', /pending.*暂无可发送的媒体/)
   await operator.shouldReply('ace-flux.task ticket 1', /pending.*暂无可发送的媒体/)
+  await operator.shouldReply('ace-qwen-image.task ticket 1', /pending.*暂无可发送的媒体/)
 
   task.finished_at = 1700000200
   await operator.shouldReply('ace-nano-banana.task ticket 1', /<img src=/)
   await operator.shouldReply('ace-wan.task ticket 1', /<video src=/)
   await operator.shouldReply('ace-kling.task ticket 1', /<video src=/)
   await operator.shouldReply('ace-flux.task ticket 1', /<img src=/)
+  await operator.shouldReply('ace-qwen-image.task ticket 1', /<img src=/)
 
   response.status = 'succeeded'
   response.success = false
   await operator.shouldReply('ace-wan.task ticket 1', /failed.*暂无可发送的媒体/)
   await operator.shouldReply('ace-kling.task ticket 1', /failed.*暂无可发送的媒体/)
   await operator.shouldReply('ace-flux.task ticket 1', /failed.*暂无可发送的媒体/)
+  await operator.shouldReply('ace-qwen-image.task ticket 1', /failed.*暂无可发送的媒体/)
+})
+
+test('Fish Audio submits confirmed MP3 synthesis once and only plays the original finished task', async t => {
+  const { app, operator } = await host(t, { keys: ['fish-audio'], referenceId: ' permitted-voice ' })
+  const command = 'ace-fish-audio.make --confirm Read this carefully'
+  const retrieve = 'ace-fish-audio.task ticket'
+  const calls = []
+  const result = { id: 'ticket', response: { audio_url: asset } }
+  t.mock.method(globalThis, 'fetch', async (url, opts) => {
+    assert.equal(opts.headers.Authorization, 'Bearer fixture')
+    assert.equal(opts.method, 'POST')
+    assert.equal(opts.redirect, 'error')
+    calls.push([url.replace('https://api.acedata.cloud', ''), JSON.parse(opts.body)])
+    return Response.json(url.endsWith('/tts') ? { task_id: 'ticket' } : result)
+  })
+
+  for (const client of [app.mock.client('member'), app.mock.client('operator', 'room')]) {
+    await client.receive(command)
+    await client.receive(retrieve)
+  }
+  await operator.shouldReply('ace-fish-audio.make Read this carefully', /合成会计费/)
+  assert.equal(calls.length, 0)
+  await operator.shouldReply(command, /ace-fish-audio.task ticket/)
+  await operator.shouldReply(retrieve, /pending.*暂无可播放的音频/)
+  result.finished_at = 1700000200
+  await operator.shouldReply(retrieve, /^<audio src="https:\/\/example\.test\/asset"\/>$/)
+  result.response.task_id = 'wrong'
+  await operator.shouldReply(retrieve, /任务 ID 与查询不符/)
+  delete result.response.task_id
+  result.response.success = false
+  await operator.shouldReply(retrieve, /failed.*暂无可播放的音频/)
+  const get = ['/fish/tasks', { id: 'ticket', action: 'retrieve' }]
+  assert.deepEqual(calls, [
+    ['/fish/tts', { text: 'Read this carefully', format: 'mp3', async: true, reference_id: 'permitted-voice' }],
+    get, get, get, get,
+  ])
+})
+
+test('Fish Audio leaves the voice unset by default and exposes access checks without retrying', async t => {
+  const { operator } = await host(t, { keys: ['fish-audio'] })
+  const fetch = t.mock.method(globalThis, 'fetch', async () => Response.json({ detail: 'fixture' }, { status: 403 }))
+  await operator.shouldReply('ace-fish-audio.make --confirm Some text', /提交未确认（HTTP 403）/)
+  await operator.shouldReply('ace-fish-audio.task ticket', /查询失败（HTTP 403）/)
+  assert.equal(fetch.mock.callCount(), 2)
+  assert.deepEqual(JSON.parse(fetch.mock.calls[0].arguments[1].body), { text: 'Some text', format: 'mp3', async: true })
+})
+
+test('Short URL creates one confirmed link only in an authorized private chat', async t => {
+  const { app, operator } = await host(t, { keys: ['shorturl'] })
+  const target = 'https://example.com/long/path?hello=world'
+  const command = `ace-shorturl.shorten --confirm ${target}`
+  const fetch = t.mock.method(globalThis, 'fetch', async () => Response.json({
+    success: true, data: { url: 'https://suro.id/fixture' },
+  }))
+  await app.mock.client('member').receive(command)
+  await app.mock.client('operator', 'room').receive(command)
+  await operator.shouldReply(`ace-shorturl.shorten ${target}`, /确认创建短链接/)
+  for (const invalid of ['javascript:alert(1)', 'https://user:password@example.com/', 'https://example.com/ https://example.net/']) {
+    await operator.shouldReply(`ace-shorturl.shorten --confirm ${invalid}`, /请输入一条完整/)
+  }
+  assert.equal(fetch.mock.callCount(), 0)
+  await operator.shouldReply(command, 'https://suro.id/fixture')
+  assert.equal(fetch.mock.callCount(), 1)
+  const [url, options] = fetch.mock.calls[0].arguments
+  assert.equal(url, 'https://api.acedata.cloud/shorturl')
+  assert.equal(options.headers.Authorization, 'Bearer fixture')
+  assert.equal(options.method, 'POST')
+  assert.equal(options.redirect, 'error')
+  assert.deepEqual(JSON.parse(options.body), { content: target })
+})
+
+test('Short URL rejects incorrect response origins and preserves HTTP status without retrying', async t => {
+  const { operator } = await host(t, { keys: ['shorturl'] })
+  const responses = [
+    Response.json({ success: true, data: { url: 'https://suro.id.example.com/fixture' } }),
+    Response.json({ success: false, data: { url: 'https://suro.id/fixture' } }),
+    Response.json({ detail: 'fixture' }, { status: 403 }),
+  ]
+  const fetch = t.mock.method(globalThis, 'fetch', async () => responses.shift())
+  const command = 'ace-shorturl.shorten --confirm https://example.com/article'
+  await operator.shouldReply(command, /没有返回可使用/)
+  await operator.shouldReply(command, /没有返回可使用/)
+  await operator.shouldReply(command, /短链接创建未确认（HTTP 403）/)
+  assert.equal(fetch.mock.callCount(), 3)
 })
 
 test('Kling and FLUX keep access failures on the selected route without retrying', async t => {

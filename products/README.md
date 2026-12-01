@@ -1,4 +1,4 @@
-# Independent Koishi media plugins
+# Independent Koishi plugins
 
 | Product | npm package | Commands |
 | --- | --- | --- |
@@ -14,6 +14,9 @@
 | Google Search | `@acedatacloud/koishi-plugin-serp` | `ace-serp.search` |
 | Kling | `@acedatacloud/koishi-plugin-kling` | `ace-kling.make`, `ace-kling.task` |
 | FLUX Image | `@acedatacloud/koishi-plugin-flux` | `ace-flux.make`, `ace-flux.task` |
+| Qwen Image | `@acedatacloud/koishi-plugin-qwen-image` | `ace-qwen-image.make`, `ace-qwen-image.task` |
+| Fish Audio | `@acedatacloud/koishi-plugin-fish-audio` | `ace-fish-audio.make`, `ace-fish-audio.task` |
+| Short URL | `@acedatacloud/koishi-plugin-shorturl` | `ace-shorturl.shorten` |
 
 Use the Midjourney plugin with a key from an Ace Data Cloud application that already has Midjourney API access.
 
