@@ -17,6 +17,7 @@
 | Qwen Image | `@acedatacloud/koishi-plugin-qwen-image` | `ace-qwen-image.make`, `ace-qwen-image.task` |
 | Fish Audio | `@acedatacloud/koishi-plugin-fish-audio` | `ace-fish-audio.make`, `ace-fish-audio.task` |
 | Short URL | `@acedatacloud/koishi-plugin-shorturl` | `ace-shorturl.shorten` |
+| Localization | `@acedatacloud/koishi-plugin-localization` | `ace-localization.translate` |
 
 Use the Midjourney plugin with a key from an Ace Data Cloud application that already has Midjourney API access.
 

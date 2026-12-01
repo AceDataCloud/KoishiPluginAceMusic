@@ -98,6 +98,7 @@ test('standalones fail closed with blank credentials', async t => {
   await operator.shouldReply('ace-fish-audio.make --confirm some text', /填写应用令牌/)
   await operator.shouldReply('ace-fish-audio.task ticket', /填写应用令牌/)
   await operator.shouldReply('ace-shorturl.shorten --confirm https://example.com/long/path', /填写应用令牌/)
+  await operator.shouldReply('ace-localization.translate --confirm zh-CN {"greeting":"Hello"}', /填写应用令牌/)
   assert.equal(req.mock.callCount(), 0)
 })
 
@@ -331,4 +332,61 @@ test('GPT Image does not dispatch other models or send results from another task
   await operator.shouldReply('ace-gpt-image.task ticket 1', /暂无可发送的媒体/)
   response.response.status = 'failed'
   await operator.shouldReply('ace-gpt-image.task ticket 1', /暂无可发送的媒体/)
+})
+
+test('Localization authorizes one JSON translation and preserves nested structure and placeholders', async t => {
+  const { app, operator } = await host(t, { keys: ['localization'] })
+  const input = {
+    group: { greeting: 'Hello, {{name}}. Keep {id}, %s and %2$d.', available: true, count: 2 },
+    items: ['One %{name}', 'Two ${locale}', null],
+  }
+  const output = {
+    group: { greeting: '你好，{{name}}。保留 %2$d、{id} 和 %s。', available: true, count: 2 },
+    items: ['一 %{name}', '二 ${locale}', null],
+  }
+  const fetch = t.mock.method(globalThis, 'fetch', async () => Response.json({
+    locale: 'zh-CN',
+    data: { '/group/greeting': output.group.greeting, '/items/0': output.items[0], '/items/1': output.items[1] },
+  }))
+  const source = JSON.stringify(input)
+  const command = `ace-localization.translate --confirm zh-CN ${source}`
+  await app.mock.client('member').receive(command)
+  await app.mock.client('operator', 'room').receive(command)
+  await operator.shouldReply(`ace-localization.translate zh-CN ${source}`, /翻译会计费/)
+  await operator.shouldReply(`ace-localization.translate --confirm invalid ${source}`, /请选择目标语言/)
+  await operator.shouldReply('ace-localization.translate --confirm zh-CN ["text"]', /非空 JSON 对象/)
+  await operator.shouldReply('ace-localization.translate --confirm zh-CN {"count":2}', /没有需要翻译的文字/)
+  await operator.shouldReply(`ace-localization.translate --confirm zh-CN {"long":"${'字'.repeat(342)}"}`, /1024 UTF-8 字节/)
+  await operator.shouldReply(`ace-localization.translate --confirm zh-CN {"long":"${'字'.repeat(1366)}"}`, /4096 UTF-8 字节/)
+  assert.equal(fetch.mock.callCount(), 0)
+  await operator.shouldReply(command, JSON.stringify(output, null, 2))
+  assert.equal(fetch.mock.callCount(), 1)
+  const [url, options] = fetch.mock.calls[0].arguments
+  assert.equal(url, 'https://api.acedata.cloud/localization/translate')
+  assert.equal(options.headers.Authorization, 'Bearer fixture')
+  assert.equal(options.method, 'POST')
+  assert.equal(options.redirect, 'error')
+  assert.deepEqual(JSON.parse(options.body), {
+    input: { '/group/greeting': input.group.greeting, '/items/0': input.items[0], '/items/1': input.items[1] },
+    locale: 'zh-CN', extension: 'json', model: 'gpt-3.5',
+  })
+})
+
+test('Localization rejects malformed output, changed keys, missing placeholders and a different locale', async t => {
+  const { operator } = await host(t, { keys: ['localization'] })
+  const responses = [
+    Response.json({ locale: 'zh-CN', data: { changed: '你好，%s %d' } }),
+    Response.json({ locale: 'zh-CN', data: { '/welcome': '你好，%s' } }),
+    Response.json({ locale: 'zh-CN', data: { '/welcome': '你好，%d %s' } }),
+    Response.json({ locale: 'zh-CN', data: '# Invalid' }),
+    Response.json({ locale: 'ja', data: { '/welcome': 'こんにちは、%s %d' } }),
+    Response.json({ detail: 'fixture' }, { status: 403 }),
+  ]
+  const fetch = t.mock.method(globalThis, 'fetch', async () => responses.shift())
+  const command = 'ace-localization.translate --confirm zh-CN {"welcome":"Hello %s %d"}'
+  for (let attempt = 0; attempt < 5; attempt++) {
+    await operator.shouldReply(command, /翻译结果的语言、JSON 结构或占位符与输入不符/)
+  }
+  await operator.shouldReply(command, /翻译请求未确认（HTTP 403）/)
+  assert.equal(fetch.mock.callCount(), 6)
 })

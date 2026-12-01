@@ -13,8 +13,8 @@ function stageProduct(key, directory) {
   const command = `ace-${key}`
   mkdirSync(directory, { recursive: true })
 
-  const serviceFiles = ['serp', 'shorturl'].includes(key) ? [] : [['media/services.js', 'services.js']]
-  const customEntry = ['midjourney', 'serp', 'fish-audio', 'shorturl'].includes(key)
+  const serviceFiles = ['serp', 'shorturl', 'localization'].includes(key) ? [] : [['media/services.js', 'services.js']]
+  const customEntry = ['midjourney', 'serp', 'fish-audio', 'shorturl', 'localization'].includes(key)
   const entry = customEntry ? `products/${key}.js` : 'products/index.js'
   for (const [source, target] of [
     [entry, 'index.js'],
@@ -49,6 +49,10 @@ function stageProduct(key, directory) {
 - \`${command}.task <task-id>\` checks the same task and sends its audio when complete. Playback depends on your chat adapter.
 - Use an application token with \`/fish/tts\` access. Check application task history before retrying an unconfirmed submission.`,
     shorturl: `- \`${command}.shorten --confirm ${product.example}\` creates one short link and returns it in the same reply. Use the raw token of an application with \`/shorturl\` access.`,
+    localization: `- \`${command}.translate --confirm ${product.example}\` sends one billable gpt-3.5 request for a JSON object up to 4096 UTF-8 bytes.
+- Paste the JSON after the target locale. The plugin sends the text values and keeps object keys, arrays, non-text values and supported placeholders. Each text value and its JSON path can use up to 1024 UTF-8 bytes.
+- Supported placeholders include \`{name}\`, \`{{name}}\`, \`\${name}\`, \`%{name}\`, and printf-style tokens such as \`%s\` or \`%1$d\`.
+- Use an application token with \`/localization/translate\` access.`,
   }[key] ?? `- \`${command}.make --confirm ${product.example}\` submits one paid generation. Check your application task history before retrying an unconfirmed submission.
 - \`${command}.task <task-id>\` queries that same task and lists the available terminal results.
 - \`${command}.task <task-id> 1\` sends the first result.`
