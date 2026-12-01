@@ -10,5 +10,8 @@
 | Nano Banana | `@acedatacloud/koishi-plugin-nano-banana` | `ace-nano-banana.make`, `ace-nano-banana.task` |
 | Seedream | `@acedatacloud/koishi-plugin-seedream` | `ace-seedream.make`, `ace-seedream.task` |
 | Wan | `@acedatacloud/koishi-plugin-wan` | `ace-wan.make`, `ace-wan.task` |
+| Midjourney | `@acedatacloud/koishi-plugin-midjourney` | `ace-midjourney.make`, `ace-midjourney.task` |
+
+Use the Midjourney plugin with a key from an Ace Data Cloud application that already has Midjourney API access.
 
 Run `npm run pack:products -- /path/to/output` from the repository root to build one npm archive per product. Install an archive in a Koishi instance to validate the product and its credentials, commands and output. Each product has its own release tag using `product-<id>-v<version>`.

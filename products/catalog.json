@@ -93,5 +93,24 @@
       "url": "video_url",
       "flatResult": true
     }
+  },
+  "midjourney": {
+    "version": "0.1.0",
+    "title": "Midjourney",
+    "description": "Generate a Midjourney image and retrieve the original task in a private Koishi chat. Requires existing Midjourney API access.",
+    "descriptionZh": "在 Koishi 私聊中生成 Midjourney 图片并查询原任务。需要已有 Midjourney API 访问权限的应用密钥。",
+    "kind": "image",
+    "icon": "https://cdn.acedata.cloud/wto43b.png",
+    "docs": "https://platform.acedata.cloud/api/v1/services/midjourney/?lang=en",
+    "example": "A paper boat under a glass dome",
+    "service": {
+      "label": "Midjourney",
+      "submit": "/midjourney/imagine",
+      "tasks": "/midjourney/tasks",
+      "defaults": { "action": "generate" },
+      "kind": "image",
+      "url": "image_url",
+      "flatResult": true
+    }
   }
 }

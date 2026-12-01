@@ -13,8 +13,9 @@ function stageProduct(key, directory) {
   const command = `ace-${key}`
   mkdirSync(directory, { recursive: true })
 
+  const entry = key === 'midjourney' ? 'products/midjourney.js' : 'products/index.js'
   for (const [source, target] of [
-    ['products/index.js', 'index.js'],
+    [entry, 'index.js'],
     ['media/services.js', 'services.js'],
     ['media/request.js', 'request.js'],
     ['LICENSE', 'LICENSE'],
