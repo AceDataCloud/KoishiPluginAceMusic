@@ -159,5 +159,51 @@
       "kind": "image",
       "url": "image_url"
     }
+  },
+  "qwen-image": {
+    "version": "0.1.0",
+    "title": "Qwen Image",
+    "description": "Generate one Qwen Image illustration and retrieve the original task in a private Koishi chat.",
+    "descriptionZh": "在 Koishi 私聊中生成一张 Qwen Image 图片，查询原任务并发送完成结果。",
+    "kind": "image",
+    "icon": "https://raw.githubusercontent.com/AceDataCloud/QwenImageDify/17122668ded260cd2ad193bc8841277d8e1554f2/_assets/icon.png",
+    "docs": "https://docs.acedata.cloud/openapi/qwen-image.json",
+    "example": "A paper boat under a glass dome",
+    "service": {
+      "label": "Qwen Image",
+      "submit": "/qwen-image/images",
+      "tasks": "/qwen-image/tasks",
+      "defaults": { "model": "qwen-image-3.0", "size": "1024*1024", "n": 1 },
+      "kind": "image",
+      "url": "image_url"
+    }
+  },
+  "fish-audio": {
+    "version": "0.1.0",
+    "title": "Fish Audio",
+    "description": "Synthesize speech with Fish Audio and play it from the original task in a private Koishi chat.",
+    "descriptionZh": "在 Koishi 私聊中用 Fish Audio 合成语音，查询原任务并播放完成结果。",
+    "kind": "audio",
+    "icon": "https://cdn.acedata.cloud/e40fccc727.png",
+    "docs": "https://docs.acedata.cloud/openapi/fish.json",
+    "example": "Welcome to our weekly update",
+    "service": {
+      "label": "Fish Audio",
+      "submit": "/fish/tts",
+      "tasks": "/fish/tasks",
+      "kind": "audio",
+      "url": "audio_url",
+      "flatResult": true
+    }
+  },
+  "shorturl": {
+    "version": "0.1.0",
+    "title": "Short URL",
+    "description": "Create a confirmed Ace Data Cloud short link in a private Koishi chat.",
+    "descriptionZh": "在 Koishi 私聊中确认创建 Ace Data Cloud 短链接。",
+    "kind": "utility",
+    "icon": "https://cdn.acedata.cloud/4f9642f3b6.svg",
+    "docs": "https://docs.acedata.cloud/openapi/shorturl.json",
+    "example": "https://example.com/articles/koishi"
   }
 }
