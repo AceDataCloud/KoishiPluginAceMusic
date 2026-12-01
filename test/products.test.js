@@ -19,6 +19,7 @@ const cases = [
   ['nano-banana', '/nano-banana/images', '/nano-banana/tasks', { action: 'generate', prompt: 'a paper boat' }, { data: [{ image_url: asset }] }, 'img'],
   ['seedream', '/seedream/images', '/seedream/tasks', { model: 'doubao-seedream-5-0-lite-260128', response_format: 'url', prompt: 'a paper boat' }, { data: [{ image_url: asset }] }, 'img'],
   ['wan', '/wan/videos', '/wan/tasks', { action: 'text2video', model: 'wan2.6-t2v', prompt: 'a paper boat' }, { state: 'completed', video_url: asset }, 'video'],
+  ['midjourney', '/midjourney/imagine', '/midjourney/tasks', { action: 'generate', prompt: 'a paper boat' }, { raw_image_url: asset }, 'img'],
 ]
 
 async function host(t, { keys = cases.map(row => row[0]), token = 'fixture', includeMedia = false } = {}) {
@@ -108,6 +109,34 @@ test('standalones withhold media until a terminal task and honor explicit task f
   response.status = 'succeeded'
   response.success = false
   await operator.shouldReply('ace-wan.task ticket 1', /failed.*暂无可发送的媒体/)
+})
+
+test('Midjourney preserves the access boundary and never sends preview or mismatched task media', async t => {
+  const { operator } = await host(t, { keys: ['midjourney'] })
+  const calls = []
+  let status = 403
+  let response = { detail: 'restricted fixture diagnostics' }
+  t.mock.method(globalThis, 'fetch', async (url, opts) => {
+    calls.push([url.replace('https://api.acedata.cloud', ''), JSON.parse(opts.body)])
+    return Response.json(response, { status })
+  })
+
+  await operator.shouldReply('ace-midjourney.make --confirm a prompt', /Midjourney API 访问权限.*403/)
+  await operator.shouldReply('ace-midjourney.task ticket 1', /Midjourney API 访问权限.*403/)
+  assert.deepEqual(calls, [
+    ['/midjourney/imagine', { action: 'generate', prompt: 'a prompt', async: true }],
+    ['/midjourney/tasks', { action: 'retrieve', id: 'ticket' }],
+  ])
+  status = 200
+  response = { id: 'other', finished_at: 1700000200, response: { image_url: asset } }
+  await operator.shouldReply('ace-midjourney.task ticket 1', /任务 ID 与查询不符/)
+  response = { id: 'ticket', response: { task_id: 'ticket', success: true, image_url: asset } }
+  await operator.shouldReply('ace-midjourney.task ticket 1', /pending.*暂无可发送的媒体/)
+  response.finished_at = 1700000200
+  await operator.shouldReply('ace-midjourney.task ticket 1', /<img src=/)
+  response.response.success = false
+  await operator.shouldReply('ace-midjourney.task ticket 1', /failed.*暂无可发送的媒体/)
+  assert.equal(calls.length, 6)
 })
 
 test('standalones preserve ACE Music and Media commands when all are installed', async t => {
