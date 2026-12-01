@@ -12,6 +12,8 @@
 | Wan | `@acedatacloud/koishi-plugin-wan` | `ace-wan.make`, `ace-wan.task` |
 | Midjourney | `@acedatacloud/koishi-plugin-midjourney` | `ace-midjourney.make`, `ace-midjourney.task` |
 | Google Search | `@acedatacloud/koishi-plugin-serp` | `ace-serp.search` |
+| Kling | `@acedatacloud/koishi-plugin-kling` | `ace-kling.make`, `ace-kling.task` |
+| FLUX Image | `@acedatacloud/koishi-plugin-flux` | `ace-flux.make`, `ace-flux.task` |
 
 Use the Midjourney plugin with a key from an Ace Data Cloud application that already has Midjourney API access.
 

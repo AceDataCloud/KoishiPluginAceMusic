@@ -20,6 +20,8 @@ const cases = [
   ['seedream', '/seedream/images', '/seedream/tasks', { model: 'doubao-seedream-5-0-lite-260128', response_format: 'url', prompt: 'a paper boat' }, { data: [{ image_url: asset }] }, 'img'],
   ['wan', '/wan/videos', '/wan/tasks', { action: 'text2video', model: 'wan2.6-t2v', prompt: 'a paper boat' }, { state: 'completed', video_url: asset }, 'video'],
   ['midjourney', '/midjourney/imagine', '/midjourney/tasks', { action: 'generate', prompt: 'a paper boat' }, { raw_image_url: asset }, 'img'],
+  ['kling', '/kling/videos', '/kling/tasks', { action: 'text2video', model: 'kling-v3-turbo', duration: 5, prompt: 'a paper boat' }, { state: 'succeed', video_url: asset }, 'video'],
+  ['flux', '/flux/images', '/flux/tasks', { action: 'generate', model: 'flux-dev', size: '1024x1024', prompt: 'a paper boat' }, { data: [{ image_url: asset }] }, 'img'],
 ]
 
 async function host(t, { keys = [...cases.map(row => row[0]), 'serp'], token = 'fixture', includeMedia = false } = {}) {
@@ -95,21 +97,46 @@ test('standalones fail closed with blank credentials', async t => {
 })
 
 test('standalones withhold media until a terminal task and honor explicit task failures', async t => {
-  const { operator } = await host(t, { keys: ['nano-banana', 'wan'] })
+  const { operator } = await host(t, { keys: ['nano-banana', 'wan', 'kling', 'flux'] })
   const response = { task_id: 'ticket', success: true, data: [{ image_url: asset }], video_url: asset }
   const task = { id: 'ticket', response }
   t.mock.method(globalThis, 'fetch', async () => Response.json(task))
 
   await operator.shouldReply('ace-nano-banana.task ticket 1', /pending.*暂无可发送的媒体/)
   await operator.shouldReply('ace-wan.task ticket 1', /pending.*暂无可发送的媒体/)
+  await operator.shouldReply('ace-kling.task ticket 1', /pending.*暂无可发送的媒体/)
+  await operator.shouldReply('ace-flux.task ticket 1', /pending.*暂无可发送的媒体/)
 
   task.finished_at = 1700000200
   await operator.shouldReply('ace-nano-banana.task ticket 1', /<img src=/)
   await operator.shouldReply('ace-wan.task ticket 1', /<video src=/)
+  await operator.shouldReply('ace-kling.task ticket 1', /<video src=/)
+  await operator.shouldReply('ace-flux.task ticket 1', /<img src=/)
 
   response.status = 'succeeded'
   response.success = false
   await operator.shouldReply('ace-wan.task ticket 1', /failed.*暂无可发送的媒体/)
+  await operator.shouldReply('ace-kling.task ticket 1', /failed.*暂无可发送的媒体/)
+  await operator.shouldReply('ace-flux.task ticket 1', /failed.*暂无可发送的媒体/)
+})
+
+test('Kling and FLUX keep access failures on the selected route without retrying', async t => {
+  const { operator } = await host(t, { keys: ['kling', 'flux'] })
+  const routes = []
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    routes.push(url)
+    return Response.json({ detail: 'restricted fixture diagnostics' }, { status: 403 })
+  })
+  for (const product of ['kling', 'flux']) {
+    await operator.shouldReply(`ace-${product}.make --confirm a prompt`, /^提交未确认（HTTP 403）。请先核对应用里的任务记录，以免重复计费。$/)
+    await operator.shouldReply(`ace-${product}.task ticket 1`, /^查询失败（HTTP 403）。请检查应用权限后使用相同 ID 再查。$/)
+  }
+  assert.deepEqual(routes, [
+    'https://api.acedata.cloud/kling/videos',
+    'https://api.acedata.cloud/kling/tasks',
+    'https://api.acedata.cloud/flux/images',
+    'https://api.acedata.cloud/flux/tasks',
+  ])
 })
 
 test('Midjourney preserves the access boundary and never sends preview or mismatched task media', async t => {

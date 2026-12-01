@@ -122,5 +122,42 @@
     "icon": "https://cdn.acedata.cloud/27e11e555d.png",
     "docs": "https://docs.acedata.cloud/openapi/serp.json",
     "example": "Koishi plugin publishing guide"
+  },
+  "kling": {
+    "version": "0.1.0",
+    "title": "Kling",
+    "description": "Generate a five-second Kling V3 Turbo video and retrieve the original task in a private Koishi chat.",
+    "descriptionZh": "在 Koishi 私聊中生成 5 秒 Kling V3 Turbo 视频，查询原任务并发送完成结果。",
+    "kind": "video",
+    "icon": "https://cdn.acedata.cloud/qpbbbb.jpg",
+    "docs": "https://docs.acedata.cloud/openapi/kling.json",
+    "example": "A slow camera pan across a moonlit garden",
+    "service": {
+      "label": "Kling",
+      "submit": "/kling/videos",
+      "tasks": "/kling/tasks",
+      "defaults": { "action": "text2video", "model": "kling-v3-turbo", "duration": 5 },
+      "kind": "video",
+      "url": "video_url",
+      "flatResult": true
+    }
+  },
+  "flux": {
+    "version": "0.1.0",
+    "title": "FLUX Image",
+    "description": "Generate a FLUX image at 1024×1024 with flux-dev and retrieve the original result in a private Koishi chat.",
+    "descriptionZh": "在 Koishi 私聊中使用 flux-dev 生成 1024×1024 图片，查询原任务并发送完成结果。",
+    "kind": "image",
+    "icon": "https://cdn.acedata.cloud/ogm2oa.png",
+    "docs": "https://docs.acedata.cloud/openapi/flux.json",
+    "example": "A paper boat under a glass dome",
+    "service": {
+      "label": "FLUX Image",
+      "submit": "/flux/images",
+      "tasks": "/flux/tasks",
+      "defaults": { "action": "generate", "model": "flux-dev", "size": "1024x1024" },
+      "kind": "image",
+      "url": "image_url"
+    }
   }
 }
