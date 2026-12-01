@@ -205,5 +205,15 @@
     "icon": "https://cdn.acedata.cloud/4f9642f3b6.svg",
     "docs": "https://docs.acedata.cloud/openapi/shorturl.json",
     "example": "https://example.com/articles/koishi"
+  },
+  "localization": {
+    "version": "0.1.0",
+    "title": "Localization",
+    "description": "Translate a short JSON locale file in a private Koishi chat and check its keys, types and placeholders.",
+    "descriptionZh": "在 Koishi 私聊中翻译短 JSON 本地化文本，核对键、值类型和占位符。",
+    "kind": "translation",
+    "icon": "https://cdn.acedata.cloud/ce61d3228b.svg",
+    "docs": "https://docs.acedata.cloud/openapi/localization.json",
+    "example": "zh-CN {\"welcome\":\"Hello, {{name}}!\"}"
   }
 }
