@@ -112,5 +112,15 @@
       "url": "image_url",
       "flatResult": true
     }
+  },
+  "serp": {
+    "version": "0.1.0",
+    "title": "Google Search",
+    "description": "Return Google web search results with source links in a private Koishi chat.",
+    "descriptionZh": "在 Koishi 私聊中查询 Google 网页搜索结果，返回标题、摘要和来源链接。",
+    "kind": "search",
+    "icon": "https://cdn.acedata.cloud/27e11e555d.png",
+    "docs": "https://docs.acedata.cloud/openapi/serp.json",
+    "example": "Koishi plugin publishing guide"
   }
 }
