@@ -13,10 +13,11 @@ function stageProduct(key, directory) {
   const command = `ace-${key}`
   mkdirSync(directory, { recursive: true })
 
-  const entry = key === 'midjourney' ? 'products/midjourney.js' : 'products/index.js'
+  const isSearch = key === 'serp'
+  const entry = key === 'midjourney' || isSearch ? `products/${key}.js` : 'products/index.js'
   for (const [source, target] of [
     [entry, 'index.js'],
-    ['media/services.js', 'services.js'],
+    ...(isSearch ? [] : [['media/services.js', 'services.js']]),
     ['media/request.js', 'request.js'],
     ['LICENSE', 'LICENSE'],
   ]) copyFileSync(join(root, source), join(directory, target))
@@ -26,7 +27,7 @@ function stageProduct(key, directory) {
     version: product.version,
     description: product.description,
     main: 'index.js',
-    files: ['index.js', 'product.json', 'services.js', 'request.js', 'README.md', 'LICENSE'],
+    files: ['index.js', 'product.json', ...(isSearch ? [] : ['services.js']), 'request.js', 'README.md', 'LICENSE'],
     license: rootPackage.license,
     author: rootPackage.author,
     repository: { ...rootPackage.repository, directory: 'products' },
@@ -41,6 +42,11 @@ function stageProduct(key, directory) {
     publishConfig: rootPackage.publishConfig,
   }
   writeFileSync(join(directory, 'package.json'), JSON.stringify(manifest, null, 2) + '\n')
+  const usage = isSearch
+    ? `- \`${command}.search --confirm ${product.example}\` submits one billable web search and returns up to five results. Use the raw token of an application with \`/serp/google\` access.`
+    : `- \`${command}.make --confirm ${product.example}\` submits one paid generation. Check your application task history before retrying an unconfirmed submission.
+- \`${command}.task <task-id>\` queries that same task and lists the available terminal results.
+- \`${command}.task <task-id> 1\` sends the first result.`
   writeFileSync(join(directory, 'README.md'), `# ${product.title} for Koishi
 
 ![${product.title}](${product.icon})
@@ -51,9 +57,7 @@ In Koishi Console, search for \`${name}\` in the Plugin Market and enable it. In
 
 Use these commands in a private chat with operator authority (3 or higher).
 
-- \`${command}.make --confirm ${product.example}\` submits one paid generation. Check your application task history before retrying an unconfirmed submission.
-- \`${command}.task <task-id>\` queries that same task and lists the available terminal results.
-- \`${command}.task <task-id> 1\` sends the first result.
+${usage}
 
 [${product.title} OpenAPI specification](${product.docs})
 `)

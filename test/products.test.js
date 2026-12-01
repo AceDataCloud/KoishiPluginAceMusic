@@ -22,7 +22,7 @@ const cases = [
   ['midjourney', '/midjourney/imagine', '/midjourney/tasks', { action: 'generate', prompt: 'a paper boat' }, { raw_image_url: asset }, 'img'],
 ]
 
-async function host(t, { keys = cases.map(row => row[0]), token = 'fixture', includeMedia = false } = {}) {
+async function host(t, { keys = [...cases.map(row => row[0]), 'serp'], token = 'fixture', includeMedia = false } = {}) {
   const stage = mkdtempSync(join(__dirname, '.koishi-products-'))
   t.after(() => rmSync(stage, { recursive: true, force: true }))
   const app = new App()
@@ -90,6 +90,7 @@ test('standalones fail closed with blank credentials', async t => {
     await operator.shouldReply(`ace-${key}.make --confirm a prompt`, /填写应用令牌/)
     await operator.shouldReply(`ace-${key}.task ticket 1`, /填写应用令牌/)
   }
+  await operator.shouldReply('ace-serp.search --confirm a keyword', /填写应用令牌/)
   assert.equal(req.mock.callCount(), 0)
 })
 
@@ -137,6 +138,45 @@ test('Midjourney preserves the access boundary and never sends preview or mismat
   response.response.success = false
   await operator.shouldReply('ace-midjourney.task ticket 1', /failed.*暂无可发送的媒体/)
   assert.equal(calls.length, 6)
+})
+
+test('Google Search makes one confirmed private web search and returns source links', async t => {
+  const { app, operator } = await host(t, { keys: ['serp'] })
+  const fetch = t.mock.method(globalThis, 'fetch', async () => Response.json({
+    organic: [
+      { title: 'Boardwalk <img src="look">', link: 'https://example.test/boardwalk', snippet: 'A wooden path across the dunes.' },
+      { title: 'Unsafe', link: 'javascript:alert(1)' },
+      { title: 'Credentials', link: 'https://fixture:password@example.test/private' },
+      { title: 'Coast', link: 'http://example.test/coast' },
+    ],
+  }))
+  const command = 'ace-serp.search --confirm boardwalks'
+  await app.mock.client('member').receive(command)
+  await app.mock.client('operator', 'room').receive(command)
+  await operator.shouldReply('ace-serp.search boardwalks', /搜索会计费/)
+  await operator.shouldReply(`ace-serp.search --confirm ${'x'.repeat(2049)}`, /最多 2048/)
+  assert.equal(fetch.mock.callCount(), 0)
+
+  await operator.shouldReply(command, /^1\. Boardwalk <img src="look">.*https:\/\/example\.test\/boardwalk.*2\. Coast\nhttp:\/\/example\.test\/coast$/s)
+  assert.equal(fetch.mock.callCount(), 1)
+  const [url, options] = fetch.mock.calls[0].arguments
+  assert.equal(url, 'https://api.acedata.cloud/serp/google')
+  assert.equal(options.headers.Authorization, 'Bearer fixture')
+  assert.equal(options.method, 'POST')
+  assert.equal(options.redirect, 'error')
+  assert.deepEqual(JSON.parse(options.body), { type: 'search', query: 'boardwalks', number: 5 })
+})
+
+test('Google Search handles empty responses and access errors without retrying', async t => {
+  const { operator } = await host(t, { keys: ['serp'] })
+  const replies = [
+    Response.json({ organic: [] }),
+    Response.json({ detail: 'restricted fixture diagnostics' }, { status: 403 }),
+  ]
+  const fetch = t.mock.method(globalThis, 'fetch', async () => replies.shift())
+  await operator.shouldReply('ace-serp.search --confirm a keyword', /没有可显示的网页搜索结果/)
+  await operator.shouldReply('ace-serp.search --confirm a keyword', /^查询失败（HTTP 403）。请检查应用权限和请求记录。$/)
+  assert.equal(fetch.mock.callCount(), 2)
 })
 
 test('standalones preserve ACE Music and Media commands when all are installed', async t => {
