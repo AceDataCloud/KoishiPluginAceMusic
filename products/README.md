@@ -19,6 +19,7 @@
 | Short URL | `@acedatacloud/koishi-plugin-shorturl` | `ace-shorturl.shorten` |
 | Localization | `@acedatacloud/koishi-plugin-localization` | `ace-localization.translate` |
 | Grok Video | `@acedatacloud/koishi-plugin-grok` | `ace-grok.make`, `ace-grok.task` |
+| DeepSeek | `@acedatacloud/koishi-plugin-deepseek` | ChatLuna provider `ace-deepseek` |
 
 Use the Midjourney plugin with a key from an Ace Data Cloud application that already has Midjourney API access.
 

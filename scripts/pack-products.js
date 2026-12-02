@@ -13,13 +13,14 @@ function stageProduct(key, directory) {
   const command = `ace-${key}`
   mkdirSync(directory, { recursive: true })
 
-  const serviceFiles = ['serp', 'shorturl', 'localization', 'grok'].includes(key) ? [] : [['media/services.js', 'services.js']]
-  const customEntry = ['midjourney', 'serp', 'fish-audio', 'shorturl', 'localization', 'grok'].includes(key)
+  const serviceFiles = ['serp', 'shorturl', 'localization', 'grok', 'deepseek'].includes(key) ? [] : [['media/services.js', 'services.js']]
+  const requestFiles = key === 'deepseek' ? [] : [['media/request.js', 'request.js']]
+  const customEntry = ['midjourney', 'serp', 'fish-audio', 'shorturl', 'localization', 'grok', 'deepseek'].includes(key)
   const entry = customEntry ? `products/${key}.js` : 'products/index.js'
   for (const [source, target] of [
     [entry, 'index.js'],
     ...serviceFiles,
-    ['media/request.js', 'request.js'],
+    ...requestFiles,
     ['LICENSE', 'LICENSE'],
   ]) copyFileSync(join(root, source), join(directory, target))
   writeFileSync(join(directory, 'product.json'), JSON.stringify({ key, ...product }, null, 2) + '\n')
@@ -28,17 +29,19 @@ function stageProduct(key, directory) {
     version: product.version,
     description: product.description,
     main: 'index.js',
-    files: ['index.js', 'product.json', ...serviceFiles.map(([, target]) => target), 'request.js', 'README.md', 'LICENSE'],
+    files: ['index.js', 'product.json', ...serviceFiles.map(([, target]) => target), ...requestFiles.map(([, target]) => target), 'README.md', 'LICENSE'],
     license: rootPackage.license,
     author: rootPackage.author,
     repository: { ...rootPackage.repository, directory: 'products' },
     homepage: 'https://github.com/AceDataCloud/KoishiPluginAceMusic/tree/main/products',
-    keywords: ['koishi', 'plugin', key, product.kind],
-    engines: rootPackage.engines,
-    peerDependencies: rootPackage.peerDependencies,
+    keywords: ['koishi', 'plugin', key, product.kind, ...(key === 'deepseek' ? ['chatluna', 'adapter'] : [])],
+    engines: key === 'deepseek' ? { node: '>=18.17' } : rootPackage.engines,
+    peerDependencies: key === 'deepseek' ? { koishi: '^4.18.9', 'koishi-plugin-chatluna': '^1.4.1' } : rootPackage.peerDependencies,
+    ...(key === 'deepseek' ? { dependencies: { 'koishi-plugin-chatluna-openai-like-adapter': '1.4.2' } } : {}),
     koishi: {
+      ...(key === 'deepseek' ? { category: 'ai' } : {}),
       description: { en: product.description, zh: product.descriptionZh },
-      service: { required: ['database'] },
+      service: { required: [key === 'deepseek' ? 'chatluna' : 'database'] },
     },
     publishConfig: rootPackage.publishConfig,
   }
@@ -60,6 +63,21 @@ function stageProduct(key, directory) {
   }[key] ?? `- \`${command}.make --confirm ${product.example}\` submits one paid generation. Check your application task history before retrying an unconfirmed submission.
 - \`${command}.task <task-id>\` queries that same task and lists the available terminal results.
 - \`${command}.task <task-id> 1\` sends the first result.`
+  if (key === 'deepseek') {
+    writeFileSync(join(directory, 'README.md'), `# DeepSeek by Ace Data Cloud for ChatLuna
+
+![DeepSeek](${product.icon})
+
+Install ChatLuna and this plugin in Koishi 4.18.9 or later. Set \`token\` to an Ace Data Cloud application key with DeepSeek Chat Completion access; do not send the key in chat. Select the \`ace-deepseek\` provider and a model available to that application. The initial text-model list follows the public DeepSeek API schema; no automatic model-list request is made.
+
+The provider supports text chat and streaming through the installed ChatLuna OpenAI-compatible adapter. Images, tools, embeddings and Responses API are not advertised. The conservative default context limit is 4096 tokens; ChatLuna reserves space by using 35% of this limit for input context. Change the limit only to one supported by the selected models. Prompts are sent to Ace Data Cloud and requests consume application credits. Restrict ChatLuna rooms and users and set an application budget before enabling the provider. Automatic request retries are disabled.
+
+安装 ChatLuna 与本插件后，在设置中填写具有 DeepSeek Chat Completion 权限的 Ace Data Cloud 应用令牌。选择 \`ace-deepseek\` 和应用可用的文本模型。聊天会消耗额度，请先限制房间与用户并设置应用预算。插件不自动重试，也不声明图片、工具调用或向量能力。
+
+This package depends on the ChatLuna OpenAI-compatible adapter, which is distributed under AGPL-3.0. [DeepSeek API documentation](${product.docs})
+`)
+    return
+  }
   writeFileSync(join(directory, 'README.md'), `# ${product.title} for Koishi
 
 ![${product.title}](${product.icon})

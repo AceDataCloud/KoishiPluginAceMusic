@@ -225,5 +225,15 @@
     "icon": "https://cdn.acedata.cloud/p1ge98.png",
     "docs": "https://docs.acedata.cloud/openapi/grok.json",
     "example": "A paper boat drifting on a quiet lake"
+  },
+  "deepseek": {
+    "version": "0.1.0",
+    "title": "DeepSeek",
+    "description": "Use DeepSeek text models through Ace Data Cloud in ChatLuna for Koishi.",
+    "descriptionZh": "在 Koishi 的 ChatLuna 中通过 Ace Data Cloud 使用 DeepSeek 文本模型。",
+    "kind": "chat",
+    "icon": "https://cdn.acedata.cloud/bc71ae.png",
+    "docs": "https://platform.acedata.cloud/documents/deepseek-chat-completions",
+    "example": "Explain a concept"
   }
 }
