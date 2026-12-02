@@ -13,8 +13,8 @@ function stageProduct(key, directory) {
   const command = `ace-${key}`
   mkdirSync(directory, { recursive: true })
 
-  const serviceFiles = ['serp', 'shorturl', 'localization'].includes(key) ? [] : [['media/services.js', 'services.js']]
-  const customEntry = ['midjourney', 'serp', 'fish-audio', 'shorturl', 'localization'].includes(key)
+  const serviceFiles = ['serp', 'shorturl', 'localization', 'grok'].includes(key) ? [] : [['media/services.js', 'services.js']]
+  const customEntry = ['midjourney', 'serp', 'fish-audio', 'shorturl', 'localization', 'grok'].includes(key)
   const entry = customEntry ? `products/${key}.js` : 'products/index.js'
   for (const [source, target] of [
     [entry, 'index.js'],
@@ -53,6 +53,10 @@ function stageProduct(key, directory) {
 - Paste the JSON after the target locale. The plugin sends the text values and keeps object keys, arrays, non-text values and supported placeholders. Each text value and its JSON path can use up to 1024 UTF-8 bytes.
 - Supported placeholders include \`{name}\`, \`{{name}}\`, \`\${name}\`, \`%{name}\`, and printf-style tokens such as \`%s\` or \`%1$d\`.
 - Use an application token with \`/localization/translate\` access.`,
+    grok: `- \`${command}.make --confirm ${product.example}\` submits one paid 720p video generation using the service default model. Optional \`--image <https-url>\`, \`--duration <seconds>\` (6–30), and \`--ratio <ratio>\` supply one public reference image, duration, and aspect ratio.
+- Only use an image you have permission to submit. Do not send application tokens in chat.
+- \`${command}.task <task-id>\` checks the same task and lists its finished video; add \`1\` to send it. Check application task history before retrying an unconfirmed submission.
+- This package covers Grok video, not Grok chat.`,
   }[key] ?? `- \`${command}.make --confirm ${product.example}\` submits one paid generation. Check your application task history before retrying an unconfirmed submission.
 - \`${command}.task <task-id>\` queries that same task and lists the available terminal results.
 - \`${command}.task <task-id> 1\` sends the first result.`

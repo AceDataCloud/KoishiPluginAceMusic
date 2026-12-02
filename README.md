@@ -26,4 +26,4 @@ The bot uses the configured application's library. Restrict its use to administr
 
 ## Independent media plugins
 
-See [product packages](products/README.md) for Suno, GPT Image and Seedance installation and commands.
+See [product packages](products/README.md) for independent media, search and utility plugins, including Grok Video.

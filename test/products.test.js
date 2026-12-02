@@ -99,7 +99,83 @@ test('standalones fail closed with blank credentials', async t => {
   await operator.shouldReply('ace-fish-audio.task ticket', /填写应用令牌/)
   await operator.shouldReply('ace-shorturl.shorten --confirm https://example.com/long/path', /填写应用令牌/)
   await operator.shouldReply('ace-localization.translate --confirm zh-CN {"greeting":"Hello"}', /填写应用令牌/)
+  await operator.shouldReply('ace-grok.make --confirm a prompt', /填写.*应用令牌/)
+  await operator.shouldReply('ace-grok.task ticket', /填写.*应用令牌/)
   assert.equal(req.mock.callCount(), 0)
+})
+
+test('Grok Video submits one confirmed private request and preserves the original task', async t => {
+  const { app, operator } = await host(t, { keys: ['grok'] })
+  const calls = []
+  const videoUrl = 'https://cdn.example.com/video.mp4'
+  const task = { id: 'ticket', finished_at: null, response: { task_id: 'ticket', data: [{ state: 'pending', video_url: videoUrl }] } }
+  const fetch = t.mock.method(globalThis, 'fetch', async (url, opts) => {
+    assert.equal(opts.headers.Authorization, 'Bearer fixture')
+    assert.equal(opts.redirect, 'error')
+    calls.push([url.replace('https://api.acedata.cloud', ''), JSON.parse(opts.body)])
+    return Response.json(url.endsWith('/videos') ? { success: true, task_id: 'ticket' } : task)
+  })
+  const make = 'ace-grok.make --confirm --image https://cdn.example.com/reference.png --duration 10 --ratio 9:16 A paper boat'
+  for (const client of [app.mock.client('member'), app.mock.client('operator', 'room')]) {
+    await client.receive(make)
+    await client.receive('ace-grok.task ticket 1')
+  }
+  await operator.shouldReply('ace-grok.make A paper boat', /生成会计费/)
+  for (const image of ['http://example.com/a.png', 'https://127.0.0.1/a.png', 'https://user:pass@example.com/a.png', 'https://service.internal/a.png']) {
+    await operator.shouldReply(`ace-grok.make --confirm --image ${image} A paper boat`, /HTTPS 参考图/)
+  }
+  await operator.shouldReply('ace-grok.make --confirm --duration 31 A paper boat', /6 至 30/)
+  await operator.shouldReply('ace-grok.make --confirm --ratio 4:5 A paper boat', /请选择画幅/)
+  assert.equal(fetch.mock.callCount(), 0)
+  await operator.shouldReply(make, /ace-grok.task ticket/)
+  await operator.shouldReply('ace-grok.task ticket 1', /pending.*暂无可发送/)
+  task.finished_at = 1700000200
+  task.response.data[0].state = 'succeeded'
+  await operator.shouldReply('ace-grok.task ticket', /ace-grok.task ticket <编号>/)
+  await operator.shouldReply('ace-grok.task ticket 1', /<video src="https:\/\/cdn\.example\.com\/video\.mp4"/)
+  assert.deepEqual(calls, [
+    ['/grok/videos', { prompt: 'A paper boat', resolution: '720p', duration: 10, aspect_ratio: '9:16', async: true, image_url: 'https://cdn.example.com/reference.png' }],
+    ['/grok/tasks', { action: 'retrieve', id: 'ticket' }],
+    ['/grok/tasks', { action: 'retrieve', id: 'ticket' }],
+    ['/grok/tasks', { action: 'retrieve', id: 'ticket' }],
+  ])
+})
+
+test('Grok Video withholds previews, failures and mismatched or unsafe task results', async t => {
+  const { operator } = await host(t, { keys: ['grok'] })
+  const task = { id: 'ticket', finished_at: null, response: { task_id: 'ticket', data: [{ state: 'succeeded', video_url: 'https://cdn.example.com/video.mp4' }] } }
+  const fetch = t.mock.method(globalThis, 'fetch', async () => Response.json(task))
+  await operator.shouldReply('ace-grok.task ticket 1', /pending.*暂无可发送/)
+  task.finished_at = 1700000200
+  task.response.task_id = 'different'
+  await operator.shouldReply('ace-grok.task ticket 1', /任务 ID 与查询不符/)
+  task.response.task_id = 'ticket'
+  task.response.data[0].state = 'failed'
+  await operator.shouldReply('ace-grok.task ticket 1', /failed.*暂无可发送/)
+  task.response.data[0] = { state: 'succeeded', video_url: 'https://127.0.0.1/video.mp4' }
+  await operator.shouldReply('ace-grok.task ticket 1', /没有可发送的 HTTPS 视频/)
+  task.response.data[0] = { state: 'pending', video_url: 'https://cdn.example.com/preview.mp4' }
+  await operator.shouldReply('ace-grok.task ticket 1', /pending.*暂无可发送/)
+  assert.equal(fetch.mock.callCount(), 5)
+})
+
+test('Grok Video exposes rate limits without retrying a submission or lookup', async t => {
+  const { operator } = await host(t, { keys: ['grok'] })
+  const fetch = t.mock.method(globalThis, 'fetch', async () => Response.json({ detail: 'fixture' }, { status: 429 }))
+  await operator.shouldReply('ace-grok.make --confirm A paper boat', /提交未确认（HTTP 429）/)
+  await operator.shouldReply('ace-grok.task ticket 1', /查询失败（HTTP 429）/)
+  assert.equal(fetch.mock.callCount(), 2)
+})
+
+test('Grok Video rejects invalid accepted IDs and prefixed credentials', async t => {
+  const { operator } = await host(t, { keys: ['grok'] })
+  const replies = [{ task_id: 123 }, { success: false, task_id: 'ticket' }, { task_id: 'ticket with space' }]
+  const fetch = t.mock.method(globalThis, 'fetch', async () => Response.json(replies.shift()))
+  for (let i = 0; i < 3; i++) await operator.shouldReply('ace-grok.make --confirm A paper boat', /没有返回可查询的任务 ID/)
+  assert.equal(fetch.mock.callCount(), 3)
+  const second = await host(t, { keys: ['grok'], token: 'Bearer fixture' })
+  await second.operator.shouldReply('ace-grok.make --confirm A paper boat', /不含 Bearer 前缀/)
+  assert.equal(fetch.mock.callCount(), 3)
 })
 
 test('standalones withhold media until a terminal task and honor explicit task failures', async t => {

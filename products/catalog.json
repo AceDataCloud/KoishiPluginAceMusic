@@ -215,5 +215,15 @@
     "icon": "https://cdn.acedata.cloud/ce61d3228b.svg",
     "docs": "https://docs.acedata.cloud/openapi/localization.json",
     "example": "zh-CN {\"welcome\":\"Hello, {{name}}!\"}"
+  },
+  "grok": {
+    "version": "0.1.0",
+    "title": "Grok Video",
+    "description": "Create a Grok video and retrieve the original task in a private Koishi chat.",
+    "descriptionZh": "在 Koishi 私聊中创建 Grok 视频，查询原任务并发送完成结果。",
+    "kind": "video",
+    "icon": "https://cdn.acedata.cloud/p1ge98.png",
+    "docs": "https://docs.acedata.cloud/openapi/grok.json",
+    "example": "A paper boat drifting on a quiet lake"
   }
 }
