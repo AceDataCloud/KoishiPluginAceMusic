@@ -26,7 +26,7 @@ const cases = [
   ['qwen-image', '/qwen-image/images', '/qwen-image/tasks', { model: 'qwen-image-3.0', size: '1024*1024', n: 1, prompt: 'a paper boat' }, { data: [{ image_url: asset }] }, 'img'],
 ]
 
-async function host(t, { keys = Object.keys(catalog), token = 'fixture', includeMedia = false, referenceId } = {}) {
+async function host(t, { keys = Object.keys(catalog).filter(key => catalog[key].kind !== 'chat'), token = 'fixture', includeMedia = false, referenceId } = {}) {
   const stage = mkdtempSync(join(__dirname, '.koishi-products-'))
   t.after(() => rmSync(stage, { recursive: true, force: true }))
   const app = new App()
