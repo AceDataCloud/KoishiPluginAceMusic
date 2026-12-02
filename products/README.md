@@ -18,6 +18,7 @@
 | Fish Audio | `@acedatacloud/koishi-plugin-fish-audio` | `ace-fish-audio.make`, `ace-fish-audio.task` |
 | Short URL | `@acedatacloud/koishi-plugin-shorturl` | `ace-shorturl.shorten` |
 | Localization | `@acedatacloud/koishi-plugin-localization` | `ace-localization.translate` |
+| Grok Video | `@acedatacloud/koishi-plugin-grok` | `ace-grok.make`, `ace-grok.task` |
 
 Use the Midjourney plugin with a key from an Ace Data Cloud application that already has Midjourney API access.
 
